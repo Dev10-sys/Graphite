@@ -8085,8 +8085,10 @@ dependencies = [
  "log",
  "node-macro",
  "ollev",
+ "raster-nodes",
  "raster-types",
  "vector-types",
+ "wgpu-executor",
 ]
 
 [[package]]
