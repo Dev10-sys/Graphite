@@ -8617,7 +8617,6 @@ dependencies = [
  "bytemuck",
  "core-types",
  "dyn-any",
- "fastnoise-lite",
  "futures",
  "glam",
  "graphene-application-io",
