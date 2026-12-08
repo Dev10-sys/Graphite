@@ -128,6 +128,12 @@ impl<T> Drop for Slot<T> {
 	}
 }
 
+impl<T> Slots<T> {
+	pub fn clear(&self) {
+		self.0.lock().unwrap_or_else(PoisonError::into_inner).clear();
+	}
+}
+
 impl<T> Default for Slots<T> {
 	fn default() -> Self {
 		Self(Arc::default())
