@@ -8589,6 +8589,7 @@ dependencies = [
  "graphic-types",
  "half",
  "log",
+ "naga",
  "node-macro",
  "raster-kernels",
  "raster-types",
