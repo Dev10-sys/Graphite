@@ -315,13 +315,6 @@ pub(crate) fn generate_node_code(crate_ident: &CrateIdent, parsed: &ParsedNodeFn
 			quote!(#constant)
 		})
 		.collect();
-	let baked: Vec<_> = regular_fields
-		.iter()
-		.map(|field| {
-			let baked = field.baked;
-			quote!(#baked)
-		})
-		.collect();
 
 	let exposed: Vec<_> = regular_fields
 		.iter()
@@ -1092,7 +1085,6 @@ pub(crate) fn generate_node_code(crate_ident: &CrateIdent, parsed: &ParsedNodeFn
 								multiline: #multiline,
 								progression: #progression,
 								constant: #constant,
-								baked: #baked,
 							},
 						)*
 					],
