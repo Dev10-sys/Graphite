@@ -31,8 +31,7 @@ use graphene_std::vector::misc::{
 	WeldMethod,
 };
 use graphene_std::vector::style::{
-	DashPattern, FillChoice, GradientForm, GradientHueDirection, GradientInterpolation, GradientModel, GradientRamp, GradientSettings, GradientSpace, GradientSpread, StrokeAlign, StrokeCap,
-	StrokeJoin,
+	DashPattern, FillChoice, GradientForm, GradientHueDirection, GradientInterpolation, GradientRamp, GradientSettings, GradientSpace, GradientSpread, StrokeAlign, StrokeCap, StrokeJoin,
 };
 use graphene_std::vector::{CurveType, Path, PointId, QRCodeErrorCorrectionLevel, SegmentId, Vector};
 use graphene_std::{
@@ -409,6 +408,7 @@ macro_rules! inspectable_types {
 			List<DVec2>,
 			List<DAffine2>,
 			List<BlendMode>,
+			List<GradientForm>,
 			List<GradientSpread>,
 			List<GradientSpace>,
 			List<GradientHueDirection>,
@@ -469,7 +469,6 @@ macro_rules! inspectable_types {
 			Item<DAffine2>,
 			Item<BlendMode>,
 			Item<GradientForm>,
-			Item<GradientModel>,
 			Item<GradientSpread>,
 			Item<GradientSpace>,
 			Item<GradientHueDirection>,
@@ -1285,7 +1284,6 @@ impl_table_item_layout_for_choice_enum!(
 	MaskMode,
 	MinimumMaximumMode,
 	GradientForm,
-	GradientModel,
 	GradientSpread,
 	GradientSpace,
 	GradientHueDirection,
@@ -1481,7 +1479,6 @@ macro_rules! known_item_types {
 			TransferCurve,
 			BlendMode,
 			GradientForm,
-			GradientModel,
 			GradientSpread,
 			GradientSpace,
 			GradientHueDirection,
