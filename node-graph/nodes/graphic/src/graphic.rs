@@ -835,6 +835,7 @@ fn read_attribute_blend_mode(
 #[node_macro::node(category("Data: Attribute"), icon("NodeReadAttribute"))]
 fn read_attribute_gradient_form(
 	_: impl Ctx,
+	/// The list to read the attribute from, of any type. Items lacking the attribute or storing a different type are skipped.
 	content: ListDyn,
 	/// The attribute name (key) to read.
 	#[constant]
