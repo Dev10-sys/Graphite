@@ -44,6 +44,7 @@ pub struct TransformLayerMessageContext<'a> {
 pub struct TransformationState {
 	pub is_rounded_to_intervals: bool,
 	pub is_transforming_in_local_space: bool,
+	pub individual_origins: bool,
 	/// Whether the transform snaps, which the Pen's handle transforms don't.
 	pub is_snapping: bool,
 	pub local_transform_axes: [DVec2; 2],
@@ -377,6 +378,7 @@ impl MessageHandler<TransformLayerMessage, TransformLayerMessageContext<'_>> for
 				self.layer_bounding_box = selected.bounding_box();
 				let bounding_box = select_tool::create_bounding_box_transform(document);
 				self.state.local_transform_axes = [bounding_box.x_axis, bounding_box.y_axis].map(|axis| axis.normalize_or_zero());
+				self.state.individual_origins = self.pivot_gizmo.state.enabled && self.pivot_gizmo.state.gizmo_type == PivotGizmoType::Individual;
 
 				// The Pen's handle is left unsnapped, since the Pen snaps the anchor it previews through the same session
 				let grip = self.local_mouse_start;
@@ -577,6 +579,12 @@ impl MessageHandler<TransformLayerMessage, TransformLayerMessageContext<'_>> for
 
 				self.transform_operation.grs_typed(self.typing.evaluate(), &mut selected, &self.state, document);
 			}
+			TransformLayerMessage::ToggleIndividualOrigins => {
+				if matches!(self.transform_operation, TransformOperation::Rotating(_) | TransformOperation::Scaling(_)) && matches!(selected.original_transforms, OriginalTransforms::Layer(_)) {
+					self.state.individual_origins = !self.state.individual_origins;
+					self.transform_operation.apply_transform_operation(&mut selected, &self.state, document);
+				}
+			}
 			TransformLayerMessage::PointerMove { slow_key, increments_key } => {
 				self.slow = input.keyboard.get(slow_key as usize);
 				let old_ptz = self.ptz;
@@ -698,6 +706,10 @@ impl MessageHandler<TransformLayerMessage, TransformLayerMessageContext<'_>> for
 				ConstrainY,
 			);
 			common.extend(active);
+
+			if matches!(self.transform_operation, TransformOperation::Rotating(_) | TransformOperation::Scaling(_)) {
+				common.extend(actions!(TransformLayerMessageDiscriminant; ToggleIndividualOrigins));
+			}
 		}
 
 		common
@@ -710,7 +722,8 @@ impl TransformLayerMessageHandler {
 	}
 
 	pub fn hints(&self, responses: &mut VecDeque<Message>) {
-		self.transform_operation.hints(responses, self.state.is_transforming_in_local_space, self.state.is_snapping);
+		self.transform_operation
+			.hints(responses, self.state.is_transforming_in_local_space, self.state.is_snapping, self.state.individual_origins);
 	}
 
 	/// Ends the snapping gesture of the transform, if it began one, and takes down what it showed.
@@ -985,7 +998,7 @@ fn calculate_pivot(
 	let position = || {
 		(if gizmo.state.enabled {
 			match gizmo.state.gizmo_type {
-				PivotGizmoType::Average => None,
+				PivotGizmoType::Average | PivotGizmoType::Individual => None,
 				PivotGizmoType::Active => gizmo.point.and_then(|p| get_location(&p)),
 				PivotGizmoType::Pivot => gizmo.pivot.pivot,
 			}

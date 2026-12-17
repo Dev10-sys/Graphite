@@ -43,7 +43,7 @@ pub fn pivot_reference_point_widget(disabled: bool, reference_point: ReferencePo
 }
 
 pub fn pivot_gizmo_type_widget(state: PivotGizmoState, source: PivotToolSource) -> Vec<WidgetInstance> {
-	let gizmo_type_entries = [PivotGizmoType::Pivot, PivotGizmoType::Average, PivotGizmoType::Active]
+	let gizmo_type_entries = [PivotGizmoType::Pivot, PivotGizmoType::Average, PivotGizmoType::Active, PivotGizmoType::Individual]
 		.iter()
 		.map(|gizmo_type| {
 			MenuListEntry::new(format!("{gizmo_type:?}")).label(gizmo_type.to_string()).on_commit({
@@ -89,6 +89,7 @@ pub fn pivot_gizmo_type_widget(state: PivotGizmoState, source: PivotToolSource) 
 				PivotGizmoType::Pivot => 0,
 				PivotGizmoType::Average => 1,
 				PivotGizmoType::Active => 2,
+				PivotGizmoType::Individual => 3,
 			}))
 			.sized_to_selection(true)
 			.tooltip_label("Pivot Gizmo Type")
@@ -98,7 +99,8 @@ pub fn pivot_gizmo_type_widget(state: PivotGizmoState, source: PivotToolSource) 
 				\n\
 				Custom Pivot: rotates and scales relative to the selection bounds, or elsewhere if dragged.\n\
 				Origin (Average Point): rotates and scales about the average point of all selected layer origins.\n\
-				Origin (Active Object): rotates and scales about the origin of the most recently selected layer.
+				Origin (Active Object): rotates and scales about the origin of the most recently selected layer.\n\
+				Origin (Individual): rotates and scales each selected layer about its own origin.
 				"
 				.trim(),
 			)
@@ -128,7 +130,7 @@ impl PivotGizmo {
 		(self.state.enabled)
 			.then_some({
 				match self.state.gizmo_type {
-					PivotGizmoType::Average => Some(network.selected_nodes().selected_visible_and_unlocked_layers_mean_average_origin(network)),
+					PivotGizmoType::Average | PivotGizmoType::Individual => Some(network.selected_nodes().selected_visible_and_unlocked_layers_mean_average_origin(network)),
 					PivotGizmoType::Pivot => self.pivot.pivot,
 					PivotGizmoType::Active => self.layer.map(|layer| graph_modification_utils::get_viewport_origin(layer, network)),
 				}
@@ -160,7 +162,7 @@ pub enum PivotGizmoType {
 	// Origin
 	Average,
 	Active,
-	// TODO: Add "Individual"
+	Individual,
 }
 
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
@@ -187,7 +189,7 @@ impl fmt::Display for PivotGizmoType {
 			PivotGizmoType::Pivot => write!(f, "Custom Pivot"),
 			PivotGizmoType::Average => write!(f, "Origin (Average Point)"),
 			PivotGizmoType::Active => write!(f, "Origin (Active Object)"),
-			// TODO: Add "Origin (Individual)"
+			PivotGizmoType::Individual => write!(f, "Origin (Individual)"),
 		}
 	}
 }

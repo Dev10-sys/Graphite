@@ -5,6 +5,7 @@ use crate::messages::portfolio::document::graph_operation::utility_types::{Modif
 use crate::messages::portfolio::document::node_graph::document_node_definitions::DefinitionIdentifier;
 use crate::messages::portfolio::document::utility_types::document_metadata::{DocumentMetadata, LayerNodeIdentifier};
 use crate::messages::prelude::*;
+use crate::messages::tool::common_functionality::graph_modification_utils;
 use crate::messages::tool::common_functionality::shape_editor::ShapeState;
 use crate::messages::tool::transform_layer::transform_layer_message_handler::TransformationState;
 use crate::messages::tool::utility_types::ToolType;
@@ -366,8 +367,12 @@ impl TransformOperation {
 			let normalized_transform = state.local_to_viewport_transform();
 			transformation = normalized_transform * transformation * normalized_transform.inverse();
 
-			selected.update_transforms(transformation, Some(state.pivot_viewport(document)));
-			self.hints(selected.responses, state.is_transforming_in_local_space, state.is_snapping);
+			if state.individual_origins && !matches!(self, TransformOperation::Grabbing(_)) {
+				selected.update_transforms_individual(transformation);
+			} else {
+				selected.update_transforms(transformation, Some(state.pivot_viewport(document)));
+			}
+			self.hints(selected.responses, state.is_transforming_in_local_space, state.is_snapping, state.individual_origins);
 		}
 	}
 
@@ -425,7 +430,7 @@ impl TransformOperation {
 		}
 	}
 
-	pub fn hints(&self, responses: &mut VecDeque<Message>, local: bool, snapping: bool) {
+	pub fn hints(&self, responses: &mut VecDeque<Message>, local: bool, snapping: bool, individual_origins: bool) {
 		use crate::messages::input_mapper::utility_types::keyboard::{Key, MouseMotion};
 		use crate::messages::tool::common_functionality::snap_session::snapping_hints;
 		use crate::messages::tool::utility_types::{HintData, HintGroup, HintInfo};
@@ -478,6 +483,10 @@ impl TransformOperation {
 		}
 		if !matches!(self, TransformOperation::Rotating(_)) {
 			hint_groups.push(HintGroup(input_hints));
+		}
+		if matches!(self, TransformOperation::Rotating(_) | TransformOperation::Scaling(_)) {
+			let label = if individual_origins { "Shared Pivot" } else { "Individual Origins" };
+			hint_groups.push(HintGroup(vec![HintInfo::keys([Key::KeyI], label)]));
 		}
 		let mut typing_hints = vec![HintInfo::keys([Key::Minus], "Negate Direction")];
 		if self.can_begin_typing() {
@@ -674,6 +683,25 @@ impl<'a> Selected<'a> {
 		match self.tool_type {
 			ToolType::Pen => self.apply_transform_pen(transformation),
 			_ => self.apply_transformation(transformation),
+		}
+	}
+
+	pub fn update_transforms_individual(&mut self, delta: DAffine2) {
+		if matches!(self.tool_type, ToolType::Pen) {
+			self.update_transforms(delta, None);
+			return;
+		}
+		if !matches!(self.original_transforms, OriginalTransforms::Layer(_)) {
+			self.update_transforms(delta, None);
+			return;
+		}
+
+		for layer in self.network_interface.shallowest_unique_layers(&[]) {
+			let origin = graph_modification_utils::get_viewport_origin(layer, self.network_interface);
+			let pivot = DAffine2::from_translation(origin);
+			let transformation = pivot * delta * pivot.inverse();
+			let OriginalTransforms::Layer(layer_transforms) = &self.original_transforms else { continue };
+			Self::transform_layer(self.network_interface.document_metadata(), layer, layer_transforms.get(&layer), transformation, self.responses);
 		}
 	}
 

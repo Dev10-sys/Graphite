@@ -22,6 +22,7 @@ pub enum TransformLayerMessage {
 	CancelTransformOperation,
 	ConstrainX,
 	ConstrainY,
+	ToggleIndividualOrigins,
 	PointerMove { slow_key: Key, increments_key: Key },
 	SelectionChanged,
 	TypeBackspace,

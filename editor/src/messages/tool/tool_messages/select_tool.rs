@@ -1238,11 +1238,16 @@ impl Fsm for SelectToolFsmState {
 
 					for layer in document.network_interface.selected_nodes().selected_visible_and_unlocked_layers(&document.network_interface) {
 						let origin = graph_modification_utils::get_viewport_origin(layer, &document.network_interface);
-						if Some(layer) == tool_data.pivot_gizmo.layer {
+						let angle = if tool_data.pivot_gizmo.state.gizmo_type == PivotGizmoType::Individual {
+							get_angle(layer)
+						} else {
+							origin_angle
+						};
+						if Some(layer) == tool_data.pivot_gizmo.layer && tool_data.pivot_gizmo.state.gizmo_type != PivotGizmoType::Individual {
 							active_origin = Some((layer, origin));
 							continue;
 						}
-						draw_dowel_pin(&mut overlay_context, document, layer, origin, origin_angle, None);
+						draw_dowel_pin(&mut overlay_context, document, layer, origin, angle, None);
 					}
 				}
 				if let Some((layer, origin)) = active_origin {
@@ -3439,5 +3444,88 @@ mod test_select_tool {
 		assert!(!snap_session(&editor).caught());
 		hover(&mut editor, DVec2::new(600., 142.)).await;
 		assert_aligned_with(&editor, woken[1], DVec2::new(600., 140.));
+	}
+
+	#[tokio::test]
+	async fn scale_with_individual_origins_gizmo_keeps_each_layer_origin_fixed() {
+		use super::{PivotGizmoType, graph_modification_utils};
+
+		let mut editor = EditorTestUtils::create();
+		editor.new_document().await;
+		draw_rectangle(&mut editor, DVec2::new(100., 100.), DVec2::new(140., 140.)).await;
+		draw_rectangle(&mut editor, DVec2::new(300., 200.), DVec2::new(340., 240.)).await;
+
+		editor.select_tool(ToolType::Select).await;
+		editor.handle_message(DocumentMessage::SelectAllLayers).await;
+		editor
+			.handle_message(SelectToolMessage::SelectOptions {
+				options: SelectOptionsUpdate::SetPivotGizmoEnabled(true),
+			})
+			.await;
+		editor
+			.handle_message(SelectToolMessage::SelectOptions {
+				options: SelectOptionsUpdate::PivotGizmoType(PivotGizmoType::Individual),
+			})
+			.await;
+
+		let layers: Vec<_> = editor
+			.active_document()
+			.network_interface
+			.selected_nodes()
+			.selected_layers(editor.active_document().metadata())
+			.collect();
+		assert_eq!(layers.len(), 2);
+		let origins_before: Vec<_> = layers
+			.iter()
+			.map(|&layer| graph_modification_utils::get_viewport_origin(layer, &editor.active_document().network_interface))
+			.collect();
+
+		editor.press(Key::KeyS, ModifierKeys::empty()).await;
+		editor.press(Key::Digit2, ModifierKeys::empty()).await;
+		editor.press(Key::Enter, ModifierKeys::empty()).await;
+
+		for (layer, origin_before) in layers.iter().zip(origins_before.iter()) {
+			let origin_after = graph_modification_utils::get_viewport_origin(*layer, &editor.active_document().network_interface);
+			assert!(origin_after.abs_diff_eq(*origin_before, 1e-4), "origin moved from {origin_before} to {origin_after}");
+			let [min, max] = editor.active_document().metadata().bounding_box_viewport(*layer).unwrap();
+			assert!((max - min).abs_diff_eq(DVec2::new(80., 80.), 1e-4), "expected doubled size, got {:?}", max - min);
+		}
+	}
+
+	#[tokio::test]
+	async fn scale_then_i_toggles_individual_origins() {
+		use super::graph_modification_utils;
+
+		let mut editor = EditorTestUtils::create();
+		editor.new_document().await;
+		draw_rectangle(&mut editor, DVec2::new(100., 100.), DVec2::new(140., 140.)).await;
+		draw_rectangle(&mut editor, DVec2::new(300., 200.), DVec2::new(340., 240.)).await;
+
+		editor.select_tool(ToolType::Select).await;
+		editor.handle_message(DocumentMessage::SelectAllLayers).await;
+
+		let layers: Vec<_> = editor
+			.active_document()
+			.network_interface
+			.selected_nodes()
+			.selected_layers(editor.active_document().metadata())
+			.collect();
+		assert_eq!(layers.len(), 2);
+		let origins_before: Vec<_> = layers
+			.iter()
+			.map(|&layer| graph_modification_utils::get_viewport_origin(layer, &editor.active_document().network_interface))
+			.collect();
+
+		editor.press(Key::KeyS, ModifierKeys::empty()).await;
+		editor.press(Key::KeyI, ModifierKeys::empty()).await;
+		editor.press(Key::Digit2, ModifierKeys::empty()).await;
+		editor.press(Key::Enter, ModifierKeys::empty()).await;
+
+		for (layer, origin_before) in layers.iter().zip(origins_before.iter()) {
+			let origin_after = graph_modification_utils::get_viewport_origin(*layer, &editor.active_document().network_interface);
+			assert!(origin_after.abs_diff_eq(*origin_before, 1e-4), "origin moved from {origin_before} to {origin_after}");
+			let [min, max] = editor.active_document().metadata().bounding_box_viewport(*layer).unwrap();
+			assert!((max - min).abs_diff_eq(DVec2::new(80., 80.), 1e-4), "expected doubled size, got {:?}", max - min);
+		}
 	}
 }
