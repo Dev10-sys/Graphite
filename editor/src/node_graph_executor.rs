@@ -147,6 +147,7 @@ pub struct NodeGraphExecutor {
 	/// The document whose network the graph runtime was last sent.
 	node_graph_document: Option<DocumentId>,
 	runtime_feed_epoch: Option<u64>,
+	new_compiler: bool,
 	/// Full path from the root document network to the node currently being inspected by the Data panel, or empty if nothing is selected.
 	previous_node_to_inspect: Vec<NodeId>,
 	/// The context overrides the Data panel evaluates its inspected node with, reset when another node is inspected.
@@ -212,6 +213,7 @@ impl NodeGraphExecutor {
 			node_graph_hash: 0,
 			node_graph_network_hash: 0,
 			runtime_feed_epoch: None,
+			new_compiler: false,
 			graph_ui_scene: GraphUiScene::default(),
 			node_graph_document: None,
 			previous_node_to_inspect: Vec::new(),
@@ -253,6 +255,21 @@ impl NodeGraphExecutor {
 		self.exports.insert(id, target);
 
 		Ok(())
+	}
+
+	pub fn use_new_compiler(&mut self, enabled: bool) -> bool {
+		if self.new_compiler == enabled {
+			return false;
+		}
+		if let Err(error) = self.sender.send(GraphRuntimeRequest::UseNewCompiler(enabled)) {
+			log::error!("Failed to switch the graph compiler: {error}");
+			return false;
+		}
+
+		self.new_compiler = enabled;
+		self.node_graph_hash = crate::application::generate_uuid();
+		self.runtime_feed_epoch = None;
+		true
 	}
 
 	pub fn submit_overlays(&self, context: crate::messages::portfolio::document::overlays::utility_types::OverlayContext) {
